@@ -30,7 +30,7 @@ make quality-check                # 文档/针对检查；ordinary提示手工�
 
 ## 宿主启动与验证
 
-开发形态是 PG 容器加宿主 apiserver，不是生产双副本 Compose。`deploy/compose.dev.yaml` 只启动 PG，并把容器5432映射到宿主15432；启动服务时由应用执行迁移。先按主仓[开发依赖与宿主联调](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/ops/deployment.md)核对已有容器、端口和数据归属。
+开发形态是 PG 容器加宿主 apiserver，不是生产双副本 Compose。`deploy/compose.dev.yaml` 只启动 PG，并把容器5432映射到宿主15432；启动服务时由应用执行迁移。先按主仓[开发依赖与宿主联调](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/ops/deployment.md)核对已有容器、端口和数据归属。
 
 从本仓根目录执行：
 
@@ -58,7 +58,7 @@ curl --fail http://127.0.0.1:18081/readyz
 ## 提交规范
 
 
-遵 zhuzhao `docs/standards.md` §12-9 / §12-10；关联主仓[复核报告的 RR-GIT-01](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/review/reports/zhuzhao-report-followup-2026-11-08.md)（2026-11-08）。
+遵 zhuzhao `docs/standards.md` §12-9 / §12-10；关联主仓[复核报告的 RR-GIT-01](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/review/reports/zhuzhao-report-followup-2026-11-08.md)（2026-11-08）。
 本仓脚本与主仓同源、自包含，仅依赖 Git + Python 3 标准库，不依赖主仓目录或新增 Go/npm 包。
 主题为 `type(scope): 摘要`（scope 可省略），摘要去前缀后最多 50 个 Unicode 字符、不得以句号结尾；
 主题与正文间须空行，正文不得为空或只有空白。所有新 merge 提交也须显式提供规范主题与正文。
