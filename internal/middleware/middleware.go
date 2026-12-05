@@ -3,7 +3,6 @@
 package middleware
 
 import (
-	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"io"
@@ -48,38 +47,50 @@ func AKSKAuth(callers map[string][]byte, maxBodyBytes int64, logger *slog.Logger
 	return aksk.GinMiddleware(v, response.AKSKFail())
 }
 
-// AccessLog 统一访问日志出口（16 号 §9：每请求一行 method/path/status/
-// operator/request_id + 参数 4KB 截断；X-Request-ID 由 RequestID 回显响应头）。
-// 挂载于全局（探针也留痕）；body 读取后还原，不影响后续中间件与 handler。
+// AccessLog 统一访问日志出口（16 号 §9：每请求一行）。2026-12-06 安全整改：
+// 默认不再读取/记录业务请求正文（原 query+body 前 4KB 快照）与查询串——两者
+// 可含工单内部备注、凭据等业务敏感数据，访问日志不是脱敏层，宁可少记。现仅
+// 记录路由模板（不落真实路径参数）、已验签调用方、请求号、请求大小、状态码
+// 与耗时；X-Request-ID 由 RequestID 回显响应头。挂载于全局（探针也留痕）。
 func AccessLog(logger *slog.Logger) gin.HandlerFunc {
-	return AccessLogWithBodyPolicy(logger, nil)
-}
-
-// AccessLogWithBodyPolicy allows a narrow route to omit request contents.
-func AccessLogWithBodyPolicy(logger *slog.Logger, omit func(*gin.Context) bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if logger == nil {
 			c.Next()
 			return
 		}
 		start := time.Now()
-		var params, query string
-		if omit == nil || !omit(c) {
-			params, query = snapshotParams(c), c.Request.URL.RawQuery
+		// 请求大小：包一层旁路计数 Reader 统计下游实际读取量，只累加字节计数，
+		// 不缓冲不截断；未被读取（如验签前置 401）时回退 ContentLength 声明值。
+		var counter *countingBody
+		if c.Request.Body != nil {
+			counter = &countingBody{rc: c.Request.Body}
+			c.Request.Body = counter
 		}
 		c.Next()
 		op := c.GetString(aksk.ContextKeyOperator)
 		if op == "" {
 			op = "system" // §9：X-Operator 缺失兜底口径
 		}
+		// 路由模板替代原始 path：真实路径含工单/实体 ID，模板即可定位到 handler；
+		// 未匹配路由（404）回退固定占位，不回记原始路径。
+		route := c.FullPath()
+		if route == "" {
+			route = "unmatched"
+		}
+		var size int64
+		if counter != nil {
+			size = counter.n
+		}
+		if size == 0 && c.Request.ContentLength > 0 {
+			size = c.Request.ContentLength
+		}
 		logger.Info("access",
 			"method", c.Request.Method,
-			"path", c.Request.URL.Path,
+			"route", route,
 			"status", c.Writer.Status(),
 			"operator", op,
 			"request_id", c.GetString("request_id"),
-			"query", query,
-			"params", params,
+			"size_bytes", size,
 			"duration_ms", time.Since(start).Milliseconds(),
 			// caller 归因（standards §6：服务间验签场景应含）——utils GinMiddleware
 			// 验签通过后写入 ctx；未挂验签（直连开发态）时为空串，照样出字段保持
@@ -93,7 +104,7 @@ func AccessLogWithBodyPolicy(logger *slog.Logger, omit func(*gin.Context) bool) 
 		if ge := c.Errors.Last(); ge != nil {
 			logger.Error("request error",
 				"method", c.Request.Method,
-				"path", c.Request.URL.Path,
+				"route", route,
 				"status", c.Writer.Status(),
 				"operator", op,
 				"request_id", c.GetString("request_id"),
@@ -103,28 +114,21 @@ func AccessLogWithBodyPolicy(logger *slog.Logger, omit func(*gin.Context) bool) 
 	}
 }
 
-// snapshotParams 请求参数快照：query + body 前 4KB。body **只读前 4KB**（LimitReader
-// ——禁止 io.ReadAll 全量缓冲：导入 body 可达 1GiB，全量读入 = 每请求同量级内存
-// 驻留，且令 handler 层 MaxBytesReader 失去意义），读后以 MultiReader 拼回原
-// body——后续中间件（AKSK 全量验签）与 handler 仍见完整流。读失败置空——后续
-// 绑定自然报 400，不在此处造第二份错误响应。
-func snapshotParams(c *gin.Context) string {
-	query := c.Request.URL.RawQuery
-	if c.Request.Body == nil {
-		return query
-	}
-	orig := c.Request.Body
-	head, err := io.ReadAll(io.LimitReader(orig, 4096))
-	if err != nil {
-		c.Request.Body = io.NopCloser(bytes.NewBuffer(nil))
-		return query
-	}
-	c.Request.Body = io.NopCloser(io.MultiReader(bytes.NewReader(head), orig))
-	if len(head) == 0 {
-		return query
-	}
-	return query + " " + string(head)
+// countingBody 旁路计数 Reader：原样透传字节流（不缓冲、不截断、不改序），
+// 仅累计已读字节数供访问日志记请求大小——后续验签与 handler 所见流与未包装
+// 时逐字节一致。
+type countingBody struct {
+	rc io.ReadCloser
+	n  int64
 }
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	n, err := b.rc.Read(p)
+	b.n += int64(n)
+	return n, err
+}
+
+func (b *countingBody) Close() error { return b.rc.Close() }
 
 func randomHex(n int) string {
 	b := make([]byte, n)
