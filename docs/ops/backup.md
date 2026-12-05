@@ -49,7 +49,7 @@ docker compose -f compose.prod.yaml start pgbackup
 > **⚠ 2026-09-14 实测勘误（原蓝本作废）**：PITR 的基准备份必须是**物理基备（`pg_basebackup`）**——
 > `al-*.dump` 是 pg_dump **逻辑导出**，恢复出的集群 LSN 与原库 WAL 时间线不接续，
 > **无法用归档 WAL 回放**。原「dump 恢复 + restore_command 回放」蓝本不可行。
-> 实测方法的来源和边界见主仓[备份与恢复](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/ops/backup.md)；下列为需按现场容器、卷名和目标时间替换的演练示例：
+> 实测方法的来源和边界见主仓[备份与恢复](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/ops/backup.md)；下列为需按现场容器、卷名和目标时间替换的演练示例：
 
 本节命令从本仓根目录先 `cd deploy` 后执行，沿用该恢复目标的 `.env` 与已确认 Compose 项目。PITR 需要事故前已完成的物理基备及从基备到目标时刻的连续 WAL。下面的基备命令只说明如何提前准备，事故后新做基备不能倒退恢复到它之前；已有基备的实际恢复应跳过第1步，把 `base_dir` 设为已校验的物理基备目录。以下示意需在独占演练/恢复环境逐步执行；先设置 `AL_PITR_VOLUME` 为可新建的专属空卷、`AL_PITR_NAME` 为独占容器名、`AL_RECOVERY_TARGET_TIME` 为已核对时区的目标时间。不得把原 `pgdata` / `pgdata18` 当作解包目标。
 

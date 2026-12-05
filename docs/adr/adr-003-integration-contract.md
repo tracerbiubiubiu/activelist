@@ -6,14 +6,14 @@
 >
 > 适用次序：上述现行说明及源码 → 09-03职责收敛修订 → 早期原决议。下方“事件总线对接/两层业务审计/Mongo/导入version重置1”、D1旧依赖测试和LockTimeout待办均保留为历史，不具有重新实施指令效力；revision已由000002替代、日志脱敏未启用。候选pin/门禁/部署状态按其明确时点，文档整理不宣称已发布。
 
-> 历史章节导航：正文原 `docs/activelist.md` 及其中§5.4/§7/§8/§19/§23等定位，均指[原MongoDB方案与收敛记录](../review/archive/activelist-mongodb-design.md)，不指当前短篇 `docs/design/overview.md`。主仓镜像当前入口为 [ADR-003](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/adr/adr-003-activelist-integration-form.md)；历史文件名和当时状态保留原意。
+> 历史章节导航：正文原 `docs/activelist.md` 及其中§5.4/§7/§8/§19/§23等定位，均指[原MongoDB方案与收敛记录](../review/archive/activelist-mongodb-design.md)，不指当前短篇 `docs/design/overview.md`。主仓镜像当前入口为 [ADR-003](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/adr/adr-003-activelist-integration-form.md)；历史文件名和当时状态保留原意。
 
 
 ## 日期
 2026-08-25
 
 ## 状态
-已采纳（**2026-09-03 部分条款经职责收敛修订，见「2026-09-03 职责收敛修订」节**）。**2026-09-03 起本文件为集成契约 SSOT**（以 activelist 仓库为准，zhuzhao 侧 [ADR-003 镜像](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/adr/adr-003-activelist-integration-form.md)，反向同步债见文末「待同步清单」）。
+已采纳（**2026-09-03 部分条款经职责收敛修订，见「2026-09-03 职责收敛修订」节**）。**2026-09-03 起本文件为集成契约 SSOT**（以 activelist 仓库为准，zhuzhao 侧 [ADR-003 镜像](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/adr/adr-003-activelist-integration-form.md)，反向同步债见文末「待同步清单」）。
 
 ## 背景
 `docs/activelist.md` 设计了一个基于 MongoDB + Go 的动态多类型数据全生命周期管理平台（高可靠/高可用要求）。需要决策：它与 zhuzhao 的关系（独立 vs 内化）、数据库选型（Mongo vs PG）、以及是否需要跨事务一致。
@@ -186,13 +186,13 @@ col_<type>(
 
 > ⚠️ **2026-09-02 修订（design-decisions §23.2）**：现行排期 = Phase 3 主线 **M-A（activelist 独立实现）**，与其他里程碑无链式依赖；M-A 前置 = 共享 utils 抽取（🚦）。下文为 2026-08-25 原表述，保留作历史。
 
-- **Phase 3 启动后**（L1 事件机制 + Asynq 就绪后）。原拟 Phase 2b，因前置依赖 L1/Asynq 实际于 Phase 3 启动时落地，已决策顺延至 Phase 3 启动后——避免为 activelist 单独写一套临时事件分发再迁移回 L1（违反 ADR-001「不偷工减料」原则）。**HR 目录同步不依赖 L1，仍属 Phase 2b**（desired-state reconciliation 直接写表，非事件消费者）。前置依赖：L1 事件机制 + Asynq 执行器就绪（Phase 3 启动时实现，见 [ADR-001](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/adr/adr-001-event-mechanism-l1-steady-state.md)/[ADR-002](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/adr/adr-002-asynq-async-task-executor.md)）、网关反代模块（E13）。
+- **Phase 3 启动后**（L1 事件机制 + Asynq 就绪后）。原拟 Phase 2b，因前置依赖 L1/Asynq 实际于 Phase 3 启动时落地，已决策顺延至 Phase 3 启动后——避免为 activelist 单独写一套临时事件分发再迁移回 L1（违反 ADR-001「不偷工减料」原则）。**HR 目录同步不依赖 L1，仍属 Phase 2b**（desired-state reconciliation 直接写表，非事件消费者）。前置依赖：L1 事件机制 + Asynq 执行器就绪（Phase 3 启动时实现，见 [ADR-001](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/adr/adr-001-event-mechanism-l1-steady-state.md)/[ADR-002](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/adr/adr-002-asynq-async-task-executor.md)）、网关反代模块（E13）。
 - Mongo→PG 迁移（G1）与方案 F 可并行设计，不阻塞 zhuzhao 主链路；若 2b 排期紧张，标为 Phase 2 按需增强。
 
 ## 关联文档
 - 本仓库 `docs/activelist.md` §3（设计原则）、§7.2（Change Stream）、§18（部署）、§19（与 zhuzhao 集成）——**2026-09-03 迁移至独立仓库**（`github.com/tracerbiubiubiu/activelist`），SSOT 以 activelist 仓库为准
-- zhuzhao 仓库 [ADR-001](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/adr/adr-001-event-mechanism-l1-steady-state.md)（L1 事件源长期稳态，实施状态以该页为准）
-- zhuzhao 仓库 [ADR-002](https://github.com/tracerbiubiubiu/zhuzhao/blob/phase5/docs/adr/adr-002-asynq-async-task-executor.md)（Asynq 作为异步任务执行器；注意 Asynq 不当事件总线，事件源仍是 L1）
+- zhuzhao 仓库 [ADR-001](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/adr/adr-001-event-mechanism-l1-steady-state.md)（L1 事件源长期稳态，实施状态以该页为准）
+- zhuzhao 仓库 [ADR-002](https://github.com/tracerbiubiubiu/zhuzhao/blob/main/docs/adr/adr-002-asynq-async-task-executor.md)（Asynq 作为异步任务执行器；注意 Asynq 不当事件总线，事件源仍是 L1）
 - zhuzhao 仓库 `docs/roadmap.md`（外部能力集成：activelist 小节；以上三份均不在本仓库）
 
 ## 待同步清单（activelist → zhuzhao 镜像，反向同步债）
