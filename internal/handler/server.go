@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/tracerbiubiubiu/zhuzhao-utils/response"
@@ -56,16 +55,11 @@ func New(d Deps) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery(), middleware.RequestID())
+	// 2026-12-06 安全整改：访问日志默认不读/不记请求正文与查询串，原「敏感路由
+	// omit 快照」策略随之退役，全局统一最小化出口（路由模板/调用方/请求号/大小/
+	// 状态码/耗时）。
 	if d.Logger != nil {
-		r.Use(middleware.AccessLogWithBodyPolicy(d.Logger, func(c *gin.Context) bool {
-			path := c.Request.URL.Path
-			if strings.HasPrefix(path, "/internal/activelist/") {
-				return true
-			}
-			rest, isData := strings.CutPrefix(path, "/api/v1/data/")
-			typeName, _, _ := strings.Cut(rest, "/")
-			return isData && d.Data != nil && d.Data.B3GuardsLegacy(typeName)
-		}))
+		r.Use(middleware.AccessLog(d.Logger))
 	}
 
 	// 探针裸露（不进业务组）——容器编排存活/就绪检查用。
